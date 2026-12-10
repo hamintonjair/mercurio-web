@@ -176,8 +176,10 @@
 
 /* ─── Right Authentication Panel ─── */
 .auth-panel {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   padding: clamp(28px, 5vw, 56px);
   background: #f8f9fc;
 }

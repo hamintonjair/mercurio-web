@@ -12,6 +12,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
+import { AppFooter } from './AppFooter.jsx'
 import './auth.css'
 
 export default function AuthScreen() {
@@ -222,6 +223,7 @@ export default function AuthScreen() {
             </p>
           </footer>
         </div>
+        <AppFooter variant="auth" />
       </section>
     </main>
   )
