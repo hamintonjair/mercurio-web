@@ -1,0 +1,23 @@
+.status-select{height:29px;max-width:150px;border:1px solid #e8eaf0;border-radius:5px;background:#fff;padding:0 7px;color:#62697a;font-size:9px}.ops-muted{font-size:9px;color:#a0a5b0;white-space:nowrap}
+.cargo-fields{display:flex;min-width:128px;flex-direction:column;gap:5px;margin-top:5px}.cargo-fields input,.cargo-fields select{width:100%;min-width:110px;height:28px;border:1px solid #e8eaf0;border-radius:5px;background:#fff;padding:0 7px;color:#62697a;font:inherit;font-size:9px}.cargo-fields input:focus,.cargo-fields select:focus,.status-select:focus{outline:2px solid #dcd7fb;outline-offset:1px}
+.dist-tabs{display:flex;gap:8px;margin-bottom:14px}.dist-tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid #e6e8f0;border-radius:8px;background:#fff;color:#555d70;font-size:12px;font-weight:600;cursor:pointer}.dist-tab.active{background:#7967eb;border-color:#7967eb;color:#fff}
+.bulk-panel{padding:18px;display:flex;flex-direction:column;gap:14px}.bulk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.bulk-grid label,.bulk-textarea-wrap{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:600;color:#4f566b}.bulk-grid input,.bulk-grid select{height:34px;border:1px solid #e2e5ef;border-radius:7px;padding:0 10px;font-size:12px;color:#272c3a;background:#fff}.bulk-textarea-wrap textarea{min-height:118px;border:1px solid #e2e5ef;border-radius:8px;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#272c3a;resize:vertical}.bulk-textarea-wrap textarea:focus,.bulk-grid input:focus,.bulk-grid select:focus{outline:2px solid #dcd7fb;border-color:#7967eb}
+.bulk-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.bulk-actions-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:#667085}
+.bulk-summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#f7f8fc;border:1px solid #e8eaf2;font-size:12px;color:#344054}.bulk-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}.bulk-pill.ok{background:#e8f8ee;color:#157347}.bulk-pill.fail{background:#fdecec;color:#b42318}.bulk-pill.doc{background:#efedfd;color:#5a48d6}
+.zone-picker-box{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid #e4e7f2;border-radius:9px;background:#fafbfe}
+.zone-picker-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:600;color:#4f566b}
+.zone-picker-city{font-size:11px;font-weight:500;color:#6b7280}
+.zone-picker-selected{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:26px}
+.zone-tag{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#7967eb;color:#fff;font-size:11px;font-weight:600}
+.zone-tag button{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:#fff;padding:0;cursor:pointer;opacity:.85}
+.zone-tag button:hover{opacity:1}
+.zone-picker-options{display:flex;flex-wrap:wrap;gap:6px}
+.zone-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid #d9ddef;background:#fff;color:#454c5f;font-size:11px;font-weight:600;cursor:pointer;transition:all .14s ease}
+.zone-chip:hover{border-color:#7967eb;color:#5a48d6}
+.zone-chip.active{background:#efedfd;border-color:#7967eb;color:#5a48d6}
+.zone-chip small{font-weight:400;opacity:.75}
+.zone-picker-add{display:flex;gap:6px;align-items:center;max-width:340px}
+.zone-picker-add input{flex:1;height:30px;border:1px solid #e2e5ef;border-radius:7px;padding:0 9px;font-size:12px;color:#272c3a;background:#fff}
+.zone-picker-add button{height:30px;padding:0 10px;border:1px solid #dcdff0;border-radius:7px;background:#fff;color:#5a48d6;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.zone-picker-add button:hover{background:#f3f1fe;border-color:#7967eb}
+.zone-picker-hint{font-size:11px;font-weight:400;color:#747c90}

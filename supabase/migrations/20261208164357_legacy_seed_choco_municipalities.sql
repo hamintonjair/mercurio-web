@@ -1,0 +1,35 @@
+insert into legacy.tbl_municipios (codigo_dane, codigo_departamento, codigo_municipio, departamento, municipio, prioridad)
+select v.dane, '27', v.cm, 'CHOCO', v.mun, v.prio
+from (values
+  ('27001','001','QUIBDO','URBANO'),
+  ('27006','006','ACANDI','REGIONAL'),
+  ('27025','025','ALTO BAUDO','REGIONAL'),
+  ('27050','050','ATRATO','REGIONAL'),
+  ('27073','073','BAGADO','REGIONAL'),
+  ('27075','075','BAHIA SOLANO','REGIONAL'),
+  ('27077','077','BAJO BAUDO','REGIONAL'),
+  ('27099','099','BOJAYA','REGIONAL'),
+  ('27135','135','EL CANTON DEL SAN PABLO','REGIONAL'),
+  ('27150','150','CARMEN DEL DARIEN','REGIONAL'),
+  ('27160','160','CERTEGUI','REGIONAL'),
+  ('27205','205','CONDOTO','REGIONAL'),
+  ('27245','245','EL CARMEN DE ATRATO','REGIONAL'),
+  ('27250','250','EL LITORAL DEL SAN JUAN','REGIONAL'),
+  ('27361','361','ISTMINA','REGIONAL'),
+  ('27372','372','JURADO','REGIONAL'),
+  ('27413','413','LLORO','REGIONAL'),
+  ('27425','425','MEDIO ATRATO','REGIONAL'),
+  ('27430','430','MEDIO BAUDO','REGIONAL'),
+  ('27450','450','MEDIO SAN JUAN','REGIONAL'),
+  ('27491','491','NOVITA','REGIONAL'),
+  ('27495','495','NUQUI','REGIONAL'),
+  ('27580','580','RIO IRO','REGIONAL'),
+  ('27600','600','RIO QUITO','REGIONAL'),
+  ('27615','615','RIOSUCIO','REGIONAL'),
+  ('27660','660','SAN JOSE DEL PALMAR','REGIONAL'),
+  ('27745','745','SIPI','REGIONAL'),
+  ('27787','787','TADO','REGIONAL'),
+  ('27800','800','UNGUIA','REGIONAL'),
+  ('27810','810','UNION PANAMERICANA','REGIONAL')
+) as v(dane, cm, mun, prio)
+where not exists (select 1 from legacy.tbl_municipios m where m.codigo_dane = v.dane);
