@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, Check, CircleAlert, Eye, FileBarChart, KeyRound, LoaderCircle, PackageOpen, Pencil, Plus, Save, Search, Settings2, ShieldCheck, Trash2, Truck, Upload, X } from 'lucide-react'
 import { supabase } from '../lib/supabase.js'
+import { readOfflineFile } from '../lib/offlineVault.js'
 import { usePrincipalRealtime } from '../lib/usePrincipalRealtime.js'
 import { useConfirm } from './ConfirmDialog.jsx'
 import { HelpTip } from './HelpTip.jsx'
@@ -455,8 +456,16 @@ function ProofOfDelivery() {
   async function resolveSupportUrl(val) {
     if (!val) return ''
     if (!isStoragePath(val) || !supabase) return val
+    if (!navigator.onLine) {
+      const localFile = await readOfflineFile('mercurio-pod', val)
+      if (localFile) return URL.createObjectURL(localFile)
+    }
     const { data, error: signErr } = await supabase.storage.from('mercurio-pod').createSignedUrl(val, 300)
-    if (signErr || !data?.signedUrl) { setError(errorText(signErr)); return '' }
+    if (signErr || !data?.signedUrl) {
+      const localFile = await readOfflineFile('mercurio-pod', val)
+      if (localFile) return URL.createObjectURL(localFile)
+      setError(errorText(signErr)); return ''
+    }
     return data.signedUrl
   }
 
@@ -850,9 +859,11 @@ const webRoles = [
 ]
 
 function UserPermissions(){
+  const confirm=useConfirm()
   const [tab,setTab]=useState('web')
-  const [webUsers,setWebUsers]=useState([]),[drafts,setDrafts]=useState({}),[savingId,setSavingId]=useState(''),[notice,setNotice]=useState('')
+  const [webUsers,setWebUsers]=useState([]),[drafts,setDrafts]=useState({}),[savingId,setSavingId]=useState(''),[deletingId,setDeletingId]=useState(''),[notice,setNotice]=useState('')
   const [creating,setCreating]=useState(false),[newUser,setNewUser]=useState({email:'',nombre:'',password:'',role:'operador'}),[createBusy,setCreateBusy]=useState(false)
+  const [editing,setEditing]=useState(null),[editBusy,setEditBusy]=useState(false)
   const [users,setUsers]=useState([]),[permissions,setPermissions]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[term,setTerm]=useState('')
   async function reload(){
     setLoading(true);setError('')
@@ -884,6 +895,7 @@ function UserPermissions(){
     setCreating(false);setCreateBusy(false);await reload()
   }
   async function saveAccess(user){
+    if(user.mercurio_role==='admin') return
     const d=drafts[user.id]||{ role: user.mercurio_role||'operador', access: Boolean(user.mercurio_access) }
     setSavingId(user.id);setError('');setNotice('')
     const {error:rpcErr}=await supabase.rpc('mercurio_actualizar_acceso_usuario',{ p_user_id: user.id, p_access: d.access, p_role: d.role })
@@ -891,10 +903,58 @@ function UserPermissions(){
     else { setNotice(`Permisos actualizados para ${user.email}. El usuario debe recargar o volver a iniciar sesión para aplicar el nuevo rol.`); await reload() }
     setSavingId('')
   }
+  function openEdit(user){
+    if(user.mercurio_role==='admin') return
+    setError('');setNotice('')
+    setEditing({
+      id: user.id,
+      email: user.email||'',
+      nombre: user.full_name||'',
+      role: user.mercurio_role||'operador',
+      access: Boolean(user.mercurio_access),
+      password: '',
+      isCourier: user.mercurio_role==='mensajero',
+      cod_mensa: user.cod_mensa||null,
+    })
+  }
+  async function saveEdit(event){
+    event.preventDefault()
+    if(!editing) return
+    setEditBusy(true);setError('');setNotice('')
+    const {error:rpcErr}=await supabase.rpc('mercurio_editar_usuario_web',{
+      p_user_id: editing.id,
+      p_email: editing.email.trim(),
+      p_nombre: editing.nombre.trim()||null,
+      p_role: editing.isCourier ? 'mensajero' : editing.role,
+      p_access: editing.access,
+      p_password: editing.password.trim()||null,
+    })
+    if(rpcErr){setError(errorText(rpcErr));setEditBusy(false);return}
+    setNotice(`Usuario ${editing.email.trim()} actualizado correctamente.`)
+    setEditing(null);setEditBusy(false);await reload()
+  }
+  async function deleteWebUser(user){
+    if(user.mercurio_role==='admin') return
+    const isCourier=user.mercurio_role==='mensajero'
+    const ok=await confirm({
+      title: isCourier ? `¿Eliminar acceso del mensajero #${user.cod_mensa||''}?` : '¿Eliminar usuario web?',
+      message: isCourier
+        ? `Se eliminará la cuenta web de ${user.email}. Su ficha en el módulo Mensajeros y el historial de entregas/nómina se conservan intactos; podrás crearle acceso nuevamente cuando lo necesites.`
+        : `Se eliminará permanentemente la cuenta web de ${user.email}. Esta acción no se puede deshacer.`,
+      confirmText: isCourier ? 'Eliminar acceso' : 'Eliminar usuario',
+      danger: true,
+    })
+    if(!ok) return
+    setDeletingId(user.id);setError('');setNotice('')
+    const {error:rpcErr}=await supabase.rpc('mercurio_eliminar_usuario_web',{ p_user_id: user.id })
+    if(rpcErr) setError(errorText(rpcErr))
+    else { setNotice(isCourier ? `Acceso web eliminado para ${user.email}.` : `Usuario ${user.email} eliminado correctamente.`); await reload() }
+    setDeletingId('')
+  }
   const adminWebUsers=webUsers.filter(u=>u.mercurio_role!=='mensajero')
   const courierWebUsers=webUsers.filter(u=>u.mercurio_role==='mensajero')
-  const visibleWeb=adminWebUsers.filter(u=>`${u.email} ${u.mercurio_role}`.toLowerCase().includes(term.toLowerCase()))
-  const visibleCourierWeb=courierWebUsers.filter(u=>`${u.email} ${u.cod_mensa||''}`.toLowerCase().includes(term.toLowerCase()))
+  const visibleWeb=adminWebUsers.filter(u=>`${u.email} ${u.full_name||''} ${u.mercurio_role}`.toLowerCase().includes(term.toLowerCase()))
+  const visibleCourierWeb=courierWebUsers.filter(u=>`${u.email} ${u.full_name||''} ${u.cod_mensa||''}`.toLowerCase().includes(term.toLowerCase()))
   const visibleLegacy=users.filter(row=>`${row.usuario} ${row.tipo} ${row.estado}`.toLowerCase().includes(term.toLowerCase()))
   const permissionsByUser=useMemo(()=>permissions.reduce((acc,row)=>{acc[row.usuario]=(acc[row.usuario]||0)+1;return acc},{}),[permissions])
   return <>
@@ -907,18 +967,19 @@ function UserPermissions(){
     {notice&&<div className="ops-success ops-page-error"><Check size={15}/>{notice}</div>}
     {error&&<div className="ops-error ops-page-error"><CircleAlert size={15}/>{error}</div>}
     {tab==='web'?<><section className="panel ops-list-panel">
-      <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><ShieldCheck size={17}/></span><span><strong>{visibleWeb.length}</strong> cuentas administrativas</span></div><label className="ops-search"><Search size={15}/><input placeholder="Buscar correo o rol…" value={term} onChange={e=>setTerm(e.target.value)}/></label></div>
-      {loading?<div className="ops-state"><LoaderCircle size={18} className="spin"/>Cargando cuentas web…</div>:visibleWeb.length===0?<div className="ops-empty"><strong>Sin cuentas visibles</strong><span>Solo el rol administrador puede listar y crear cuentas web.</span></div>:<div className="table-wrap"><table className="ops-table"><thead><tr>{['CORREO','ROL MERCURIO','ACCESO','ÚLTIMO INGRESO',''].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visibleWeb.map(u=>{
+      <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><ShieldCheck size={17}/></span><span><strong>{visibleWeb.length}</strong> cuentas administrativas</span></div><label className="ops-search"><Search size={15}/><input placeholder="Buscar nombre, correo o rol…" value={term} onChange={e=>setTerm(e.target.value)}/></label></div>
+      {loading?<div className="ops-state"><LoaderCircle size={18} className="spin"/>Cargando cuentas web…</div>:visibleWeb.length===0?<div className="ops-empty"><strong>Sin cuentas visibles</strong><span>Solo el rol administrador puede listar y crear cuentas web.</span></div>:<div className="table-wrap"><table className="ops-table"><thead><tr>{['USUARIO / CORREO','ROL MERCURIO','ACCESO','ÚLTIMO INGRESO','ACCIONES'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visibleWeb.map(u=>{
+        const isAdmin=u.mercurio_role==='admin'
         const d=drafts[u.id]||{ role: u.mercurio_role||'operador', access: Boolean(u.mercurio_access) }
         return <tr key={u.id}>
-          <td><strong>{u.email}</strong><small className="muted" style={{display:'block',marginTop:2}}>{u.email_confirmed?'Correo confirmado':'Pendiente confirmar'}</small></td>
-          <td><select className="status-select" style={{maxWidth:220,minWidth:185}} aria-label={`Rol de ${u.email}`} value={d.role} onChange={e=>setDrafts(cur=>({...cur,[u.id]:{...d,role:e.target.value}}))}>{webRoles.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select></td>
-          <td><label style={{display:'inline-flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer'}}><input type="checkbox" checked={d.access} onChange={e=>setDrafts(cur=>({...cur,[u.id]:{...d,access:e.target.checked}}))}/>{d.access?'Activo':'Bloqueado'}</label></td>
+          <td><strong>{u.full_name||u.email}</strong><small className="muted" style={{display:'block',marginTop:2}}>{u.full_name?`${u.email} · `:''}{u.email_confirmed?'Correo confirmado':'Pendiente confirmar'}</small></td>
+          <td>{isAdmin?<span className="bulk-pill doc">Administrador</span>:<select className="status-select" style={{maxWidth:220,minWidth:185}} aria-label={`Rol de ${u.email}`} value={d.role} onChange={e=>setDrafts(cur=>({...cur,[u.id]:{...d,role:e.target.value}}))}>{webRoles.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select>}</td>
+          <td>{isAdmin?<span className="muted" style={{fontSize:12}}>Activo</span>:<label style={{display:'inline-flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer'}}><input type="checkbox" checked={d.access} onChange={e=>setDrafts(cur=>({...cur,[u.id]:{...d,access:e.target.checked}}))}/>{d.access?'Activo':'Bloqueado'}</label>}</td>
           <td>{u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('es-CO'):'Nunca'}</td>
-          <td><button type="button" className="row-icon-btn primary" title="Guardar permisos" aria-label="Guardar permisos" disabled={savingId===u.id} onClick={()=>saveAccess(u)}>{savingId===u.id?<LoaderCircle size={14} className="spin"/>:<Save size={14}/>}</button></td>
+          <td>{isAdmin?<span className="muted" style={{fontSize:11}} title="La cuenta de administrador está protegida">Protegido</span>:<div className="row-icon-actions"><button type="button" className="row-icon-btn primary" title="Guardar rol y acceso" aria-label="Guardar rol y acceso" disabled={savingId===u.id||deletingId===u.id} onClick={()=>saveAccess(u)}>{savingId===u.id?<LoaderCircle size={14} className="spin"/>:<Save size={14}/>}</button><button type="button" className="row-icon-btn" title="Editar usuario" aria-label="Editar usuario" disabled={deletingId===u.id} onClick={()=>openEdit(u)}><Pencil size={14}/></button><button type="button" className="row-icon-btn danger" title="Eliminar usuario" aria-label="Eliminar usuario" disabled={deletingId===u.id} onClick={()=>deleteWebUser(u)}>{deletingId===u.id?<LoaderCircle size={14} className="spin"/>:<Trash2 size={14}/>}</button></div>}</td>
         </tr>
       })}</tbody></table></div>}
-      <div className="ops-list-footer"><span>Supabase Auth · RPC mercurio_crear_usuario_web / mercurio_actualizar_acceso_usuario</span><span>Solo administradores pueden crear o modificar accesos</span></div>
+      <div className="ops-list-footer"><span>Supabase Auth · Edición y eliminación seguras (administrador protegido)</span><span>Solo administradores pueden crear o modificar accesos</span></div>
     </section>
     <section className="panel ops-list-panel" style={{marginTop:16}}>
       <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><ShieldCheck size={17}/></span><span><strong>Alcance de cada rol (menú + base de datos)</strong></span></div><span style={{fontSize:11,color:'#667085'}}>Al cambiar un rol, el usuario debe cerrar sesión y volver a entrar</span></div>
@@ -931,22 +992,22 @@ function UserPermissions(){
         <tr><td><strong>Mensajero</strong></td><td>Solo <strong>Mis entregas</strong> (guías asignadas a su código)</td><td>Solo puede registrar entrega (con foto/PDF) o devolución sobre sus propias guías; se crea desde el módulo <strong>Mensajeros</strong></td></tr>
       </tbody></table></div>
     </section></>:tab==='couriers'?<section className="panel ops-list-panel">
-      <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><Truck size={17}/></span><span><strong>{visibleCourierWeb.length}</strong> mensajeros con acceso web</span></div><label className="ops-search"><Search size={15}/><input placeholder="Buscar correo o código…" value={term} onChange={e=>setTerm(e.target.value)}/></label></div>
-      {loading?<div className="ops-state"><LoaderCircle size={18} className="spin"/>Cargando accesos de mensajeros…</div>:visibleCourierWeb.length===0?<div className="ops-empty"><strong>Aún no hay mensajeros con acceso web</strong><span>Ve al módulo <strong>Mensajeros</strong> y haz clic en <strong>Crear acceso</strong> sobre el mensajero que desees habilitar.</span></div>:<div className="table-wrap"><table className="ops-table"><thead><tr>{['CORREO','CÓD. MENSAJERO','ACCESO','ÚLTIMO INGRESO',''].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visibleCourierWeb.map(u=>{
+      <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><Truck size={17}/></span><span><strong>{visibleCourierWeb.length}</strong> mensajeros con acceso web</span></div><label className="ops-search"><Search size={15}/><input placeholder="Buscar nombre, correo o código…" value={term} onChange={e=>setTerm(e.target.value)}/></label></div>
+      {loading?<div className="ops-state"><LoaderCircle size={18} className="spin"/>Cargando accesos de mensajeros…</div>:visibleCourierWeb.length===0?<div className="ops-empty"><strong>Aún no hay mensajeros con acceso web</strong><span>Ve al módulo <strong>Mensajeros</strong> y haz clic en <strong>Crear acceso</strong> sobre el mensajero que desees habilitar.</span></div>:<div className="table-wrap"><table className="ops-table"><thead><tr>{['MENSAJERO / CORREO','CÓD. MENSAJERO','ACCESO','ÚLTIMO INGRESO','ACCIONES'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visibleCourierWeb.map(u=>{
         const d=drafts[u.id]||{ role: 'mensajero', access: Boolean(u.mercurio_access) }
         return <tr key={u.id}>
-          <td><strong>{u.email}</strong><small className="muted" style={{display:'block',marginTop:2}}>Portal Mis entregas</small></td>
+          <td><strong>{u.full_name||u.email}</strong><small className="muted" style={{display:'block',marginTop:2}}>{u.full_name?`${u.email} · `:''}Portal Mis entregas</small></td>
           <td><span className="bulk-pill doc">Mensajero #{u.cod_mensa||'—'}</span></td>
           <td><label style={{display:'inline-flex',alignItems:'center',gap:6,fontSize:12,cursor:'pointer'}}><input type="checkbox" checked={d.access} onChange={e=>setDrafts(cur=>({...cur,[u.id]:{role:'mensajero',access:e.target.checked}}))}/>{d.access?'Activo':'Bloqueado'}</label></td>
           <td>{u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('es-CO'):'Nunca'}</td>
-          <td><button type="button" className="row-icon-btn primary" title="Guardar permisos" aria-label="Guardar permisos" disabled={savingId===u.id} onClick={()=>saveAccess(u)}>{savingId===u.id?<LoaderCircle size={14} className="spin"/>:<Save size={14}/>}</button></td>
+          <td><div className="row-icon-actions"><button type="button" className="row-icon-btn primary" title="Guardar acceso" aria-label="Guardar acceso" disabled={savingId===u.id||deletingId===u.id} onClick={()=>saveAccess(u)}>{savingId===u.id?<LoaderCircle size={14} className="spin"/>:<Save size={14}/>}</button><button type="button" className="row-icon-btn" title="Editar acceso del mensajero" aria-label="Editar acceso del mensajero" disabled={deletingId===u.id} onClick={()=>openEdit(u)}><Pencil size={14}/></button><button type="button" className="row-icon-btn danger" title="Eliminar acceso web" aria-label="Eliminar acceso web" disabled={deletingId===u.id} onClick={()=>deleteWebUser(u)}>{deletingId===u.id?<LoaderCircle size={14} className="spin"/>:<Trash2 size={14}/>}</button></div></td>
         </tr>
       })}</tbody></table></div>}
-      <div className="ops-list-footer"><span>Para habilitar un nuevo mensajero, hazlo desde el módulo <strong>Mensajeros → Crear acceso</strong></span><span>Desde aquí puedes activar o bloquear su acceso en cualquier momento</span></div>
+      <div className="ops-list-footer"><span>Para habilitar un nuevo mensajero, hazlo desde el módulo <strong>Mensajeros → Crear acceso</strong></span><span>Eliminar el acceso web no borra la ficha ni el historial del mensajero</span></div>
     </section>:<section className="panel ops-list-panel">
-      <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><ShieldCheck size={17}/></span><span><strong>{visibleLegacy.length}</strong> usuarios legados</span></div><label className="ops-search"><Search size={15}/><input placeholder="Buscar usuario o perfil…" value={term} onChange={e=>setTerm(e.target.value)}/></label></div>
-      {loading?<div className="ops-state"><LoaderCircle size={18} className="spin"/>Cargando usuarios…</div>:visibleLegacy.length===0?<div className="ops-empty"><strong>{term?'Sin coincidencias':'No hay usuarios heredados'}</strong><span>Las contraseñas del sistema Java nunca se muestran ni se migran.</span></div>:<div className="table-wrap"><table className="ops-table"><thead><tr>{['USUARIO','TIPO','ESTADO','PERMISOS'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visibleLegacy.map(row=><tr key={row.codigo}><td><strong>{row.usuario}</strong></td><td>{row.tipo}</td><td>{row.estado}</td><td>{permissionsByUser[row.codigo]||0}</td></tr>)}</tbody></table></div>}
-      <div className="ops-list-footer"><span>{supabase?'Supabase · legacy.web_users / tbl_usuarios_permisos':'Vista previa'}</span></div>
+      <div className="ops-list-toolbar"><div className="ops-count"><span className="ops-icon"><ShieldCheck size={17}/></span><span><strong>{visibleLegacy.length}</strong> usuarios legados (solo referencia histórica)</span></div><label className="ops-search"><Search size={15}/><input placeholder="Buscar usuario o perfil…" value={term} onChange={e=>setTerm(e.target.value)}/></label></div>
+      {loading?<div className="ops-state"><LoaderCircle size={18} className="spin"/>Cargando usuarios…</div>:visibleLegacy.length===0?<div className="ops-empty"><strong>{term?'Sin coincidencias':'No hay usuarios heredados'}</strong><span>Esta tabla conserva solo referencia histórica del antiguo sistema Java (no otorga acceso web).</span></div>:<div className="table-wrap"><table className="ops-table"><thead><tr>{['USUARIO','TIPO','ESTADO','PERMISOS'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visibleLegacy.map(row=><tr key={row.codigo}><td><strong>{row.usuario}</strong></td><td>{row.tipo}</td><td>{row.estado}</td><td>{permissionsByUser[row.codigo]||0}</td></tr>)}</tbody></table></div>}
+      <div className="ops-list-footer"><span>{supabase?'Supabase · legacy.web_users / tbl_usuarios_permisos (solo consulta histórica)':'Vista previa'}</span></div>
     </section>}
     {creating&&<div className="ops-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setCreating(false)}}>
       <section className="ops-dialog smart-dialog" role="dialog" aria-modal="true" aria-labelledby="new-user-title">
@@ -975,6 +1036,42 @@ function UserPermissions(){
             <div className="dialog-actions-right">
               <button type="button" className="outline-button" onClick={()=>setCreating(false)}>Cancelar</button>
               <button className="primary-button" disabled={createBusy}>{createBusy?<LoaderCircle size={15} className="spin"/>:<Check size={15}/>}Crear usuario</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>}
+    {editing&&<div className="ops-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setEditing(null)}}>
+      <section className="ops-dialog smart-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
+        <div className="dialog-heading">
+          <div><span className="eyebrow">{editing.isCourier?`MENSAJERO #${editing.cod_mensa||''} · ACCESO WEB`:'SISTEMA · EDITAR CUENTA'}</span><h2 id="edit-user-title">Editar usuario</h2></div>
+          <button className="icon-button" aria-label="Cerrar" onClick={()=>setEditing(null)}><X size={18}/></button>
+        </div>
+        <form onSubmit={saveEdit}>
+          <div className="dialog-body">
+            <div className="form-section">
+              <div className="form-section-head"><span className="form-section-title"><i>1</i>Datos y acceso</span></div>
+              <div className="dialog-fields">
+                <label className="field-wide">Correo electrónico <em>*</em><input type="email" required autoFocus value={editing.email} onChange={e=>setEditing(u=>({...u,email:e.target.value}))}/></label>
+                <label>Nombre completo<input placeholder="Ej. Carlos Gómez" value={editing.nombre} onChange={e=>setEditing(u=>({...u,nombre:e.target.value}))}/></label>
+                <label>Nueva contraseña (opcional)<input type="password" minLength={8} placeholder="Dejar vacía para no cambiar" value={editing.password} onChange={e=>setEditing(u=>({...u,password:e.target.value}))}/></label>
+                {!editing.isCourier&&<div className="field-wide" style={{display:'flex',flexDirection:'column',gap:5}}>
+                  <span style={{fontSize:10,fontWeight:600,color:'#62697a'}}>Rol en Mercurio</span>
+                  <div className="chip-group">{webRoles.map(r=><button key={r.value} type="button" className={`chip ${editing.role===r.value?'active':''}`} onClick={()=>setEditing(u=>({...u,role:r.value}))}>{r.label}</button>)}</div>
+                </div>}
+                <label className="field-wide" style={{flexDirection:'row',alignItems:'center',gap:8,cursor:'pointer'}}>
+                  <input type="checkbox" style={{width:'auto'}} checked={editing.access} onChange={e=>setEditing(u=>({...u,access:e.target.checked}))}/>
+                  <span>Acceso web activo (desmarca para bloquear temporalmente)</span>
+                </label>
+              </div>
+            </div>
+            {error&&<div className="ops-error"><CircleAlert size={15}/>{error}</div>}
+          </div>
+          <div className="dialog-actions">
+            <span className="muted">Los cambios de rol aplican al recargar o volver a iniciar sesión</span>
+            <div className="dialog-actions-right">
+              <button type="button" className="outline-button" onClick={()=>setEditing(null)}>Cancelar</button>
+              <button className="primary-button" disabled={editBusy}>{editBusy?<LoaderCircle size={15} className="spin"/>:<Check size={15}/>}Guardar cambios</button>
             </div>
           </div>
         </form>

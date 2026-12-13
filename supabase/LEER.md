@@ -67,6 +67,7 @@ Si vas a ejecutar los scripts a mano en **Supabase → SQL Editor**, corre los a
 35. `migrations/20261209125200_payroll_count_retorno_fisico.sql` — Incluye el estado `RETORNO FISICO` en el contador de `devoluciones` de `mercurio_preliquidar_nomina`.
 36. `migrations/20261209133600_payroll_courier_base_price_fallback.sql` — Aplica la regla en cascada en nómina (`valor_mensa` > `mensajero.precio` > `0`).
 37. `migrations/20261209212500_telemercadeo_guia_text.sql` — Cambia `guia` a `varchar(30)` en `tbl_telemercadeo` y `tbl_telemercadeo_acciones` para admitir guías alfanuméricas.
+38. `migrations/20261210125000_edit_and_delete_web_users.sql` — Agrega `full_name` a `mercurio_listar_usuarios_web` y crea `mercurio_editar_usuario_web` y `mercurio_eliminar_usuario_web` (con protección sobre cuentas `admin`).
 
 ---
 
