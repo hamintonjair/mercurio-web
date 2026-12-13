@@ -28,4 +28,14 @@ El repositorio disponible contiene `Mercurio.jar`, clases compiladas y definicio
 
 El esquema `supabase/legacy-schema.sql` conserva las 47 tablas y 502 columnas del DDL principal, más cinco tablas auxiliares encontradas en el DDL histórico y referidas por procedimientos vigentes (`descargue`, `destinatario_retorno`, `documento_devolucion`, `productos`, `retorno_fisicos`): 52 tablas y 527 columnas. Todas tienen RLS. No se importaron datos ni contraseñas. La vista segura `legacy.web_users` omite el campo `pass`. Facturación consulta los 25 campos de `tbl_facturas` y edita sus 23 campos de negocio; también tiene captura del detalle original. Auditoría lee `acciones`. El esquema completo no implica que todas las relaciones estén expuestas en Data API ni que todos sus procedimientos estén migrados.
 
+## Modo sin conexión
+
+En una sesión autenticada, abre el indicador de conexión y selecciona **Activar y descargar datos**. Mercurio guardará en IndexedDB cifrado los recursos que la cuenta pueda leer por RLS; el cifrado usa una clave local del navegador y no solicita PIN. Sin internet, quien tenga acceso a ese navegador puede abrir la última cuenta autorizada en ese dispositivo. Los permisos locales corresponden al último rol sincronizado y pueden quedar desactualizados hasta volver a conectar. Las consultas y escrituras compatibles usan esa copia y la cola se envía al recuperar conexión. Los soportes del bucket privado `mercurio-pod` también se descargan durante la sincronización y las cargas offline quedan en la cola.
+
+Las copias creadas por la versión anterior requieren su PIN una sola vez para convertir el caché sin perder datos ni cambios pendientes. Después de esa conversión el acceso queda sin PIN.
+
+La aplicación es instalable como PWA en producción servida por HTTPS (localhost también es contexto seguro). En desarrollo, el service worker está desactivado. La copia queda asociada a una sola cuenta y conserva el rol permitido en la última sesión online hasta volver a autenticar.
+
+Si una solicitud se interrumpe justo después de llegar a Supabase, la operación se detiene para revisión en vez de repetirse a ciegas. El panel muestra las operaciones detenidas y permite reintentarlas o marcarlas como aplicadas después de comprobar el estado en Mercurio/Supabase. Reintentar puede duplicar un cambio si ya se aplicó en el servidor. La idempotencia del servidor sigue pendiente; el modo offline no debe considerarse validado para producción hasta cerrar esa tarea y probar flujos desconectados por rol.
+
 

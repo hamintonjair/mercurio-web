@@ -383,6 +383,40 @@
   color: #7c8599;
 }
 
+.auth-offline-entry {
+  width: min(100%, 420px);
+  margin: 18px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid #e8ebf2;
+}
+
+.auth-offline-entry > .outline-button {
+  width: 100%;
+  justify-content: center;
+}
+
+.auth-offline-entry form label {
+  display: block;
+  margin-bottom: 7px;
+  color: #566276;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.auth-offline-entry form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #dfe4ed;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+
+.auth-offline-entry form .auth-submit-btn {
+  margin-top: 10px;
+}
+
 .auth-loading {
   min-height: 100vh;
   display: grid;

@@ -1,0 +1,14 @@
+{
+  "name": "Mercurio Operaciones",
+  "short_name": "Mercurio",
+  "description": "Operación logística de Mercurio, disponible también sin conexión.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#101b31",
+  "icons": [
+    { "src": "/mercurio.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

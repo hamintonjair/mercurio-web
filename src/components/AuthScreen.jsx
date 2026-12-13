@@ -15,12 +15,15 @@ import { supabase } from '../lib/supabase.js'
 import { AppFooter } from './AppFooter.jsx'
 import './auth.css'
 
-export default function AuthScreen() {
+export default function AuthScreen({ hasOfflineVault = false, onUnlockOffline }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [offlinePin, setOfflinePin] = useState('')
+  const [showOffline, setShowOffline] = useState(false)
+  const [legacyPinRequired, setLegacyPinRequired] = useState(false)
 
   async function signIn(event) {
     event.preventDefault()
@@ -38,6 +41,35 @@ export default function AuthScreen() {
       setError('Credenciales incorrectas. Verifica tu correo y contraseña o consulta con tu administrador.')
     }
     setBusy(false)
+  }
+
+  async function unlockOffline(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await onUnlockOffline(offlinePin)
+    } catch (unlockError) {
+      if (unlockError?.code === 'LEGACY_OFFLINE_PIN_REQUIRED') setLegacyPinRequired(true)
+      setError(unlockError?.message || 'No fue posible abrir la copia offline.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function enterOfflineWithoutPin() {
+    setBusy(true)
+    setError('')
+    try {
+      await onUnlockOffline()
+    } catch (unlockError) {
+      if (unlockError?.code === 'LEGACY_OFFLINE_PIN_REQUIRED') {
+        setLegacyPinRequired(true)
+        setShowOffline(true)
+      } else setError(unlockError?.message || 'No fue posible abrir la copia offline.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -222,6 +254,14 @@ export default function AuthScreen() {
               El acceso a Mercurio es administrado por tu organización. Si olvidaste tu contraseña o necesitas un usuario nuevo, solicítalo al administrador.
             </p>
           </footer>
+          {hasOfflineVault && onUnlockOffline && <div className="auth-offline-entry">
+            {!showOffline ? <button type="button" className="outline-button" disabled={busy} onClick={enterOfflineWithoutPin}>{busy ? 'Abriendo copia…' : 'Entrar sin conexión'}<ArrowRight size={17} /></button> : <form onSubmit={unlockOffline}>
+              <label htmlFor="offline-pin">PIN anterior, solo para convertir esta copia</label>
+              <input id="offline-pin" type="password" inputMode="numeric" pattern="[0-9]{8,12}" minLength={8} maxLength={12} autoComplete="current-password" value={offlinePin} onChange={(event) => setOfflinePin(event.target.value.replace(/\D/g, ''))} placeholder="8 a 12 dígitos" required />
+              <small>{legacyPinRequired ? 'Después de esta conversión, el acceso offline no volverá a pedir PIN.' : 'Conversión única de una copia offline antigua.'}</small>
+              <button type="submit" className="auth-submit-btn" disabled={busy}>{busy ? 'Convirtiendo copia…' : 'Convertir y entrar'}<ArrowRight size={17} /></button>
+            </form>}
+          </div>}
         </div>
         <AppFooter variant="auth" />
       </section>

@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import { bars, canAccessModule, modules, shipments } from './data/modules.js'
 import { supabase } from './lib/supabase.js'
+import { lockOfflineVault, offlineVaultExists, unlockOfflineVault } from './lib/offlineVault.js'
+import OfflineAccess from './components/OfflineAccess.jsx'
 import { usePrincipalRealtime } from './lib/usePrincipalRealtime.js'
 import AuthScreen from './components/AuthScreen.jsx'
 import { AuditDirectory, InvoiceDirectory } from './components/OperationalModules.jsx'
@@ -60,6 +62,7 @@ function ModulePage({ module }) {
 export default function App() {
   const [session, setSession] = useState(null)
   const [authReady, setAuthReady] = useState(!supabase)
+  const [hasOfflineVault, setHasOfflineVault] = useState(false)
   const [active, setActive] = useState('inicio')
   const [term, setTerm] = useState('')
   const [compact, setCompact] = useState(false)
@@ -98,6 +101,7 @@ export default function App() {
     setDashboardError('')
     setTerm('')
     setActive('inicio')
+    lockOfflineVault()
     try {
       Object.keys(localStorage).filter((k) => k.startsWith('mercurio-preview-') || k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k))
     } catch {}
@@ -106,6 +110,7 @@ export default function App() {
   }
   useEffect(() => {
     if (!supabase) return undefined
+    offlineVaultExists().then(setHasOfflineVault).catch(() => setHasOfflineVault(false))
     supabase.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => setSession(null)).finally(() => setAuthReady(true))
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, currentSession) => {
       setSession(currentSession)
@@ -115,6 +120,14 @@ export default function App() {
     })
     return () => subscription.unsubscribe()
   }, [])
+  async function enterOffline(pin) {
+    const offlineSession = await unlockOfflineVault(pin)
+    setSession(offlineSession)
+  }
+  function reconnectOnline() {
+    setSession(null)
+    setActive('inicio')
+  }
   async function loadDashboardData() {
     if (!supabase || !session || rawRole === 'mensajero') return
     setDashboardError('')
@@ -150,10 +163,9 @@ export default function App() {
   }, [session, rawRole])
   usePrincipalRealtime(() => {
     loadDashboardData().catch(() => {})
-  }, Boolean(supabase && session && rawRole !== 'mensajero' && active === 'inicio'))
+  }, Boolean(supabase && session && !session.offline && rawRole !== 'mensajero' && active === 'inicio'))
   if (!authReady) return <main className="auth-page"><div className="auth-loading">Cargando tu espacio…</div></main>
-  if (supabase && !session) return <AuthScreen />
-  const isConnected = Boolean(supabase)
+  if (supabase && !session) return <AuthScreen hasOfflineVault={hasOfflineVault} onUnlockOffline={enterOffline} />
   const dashboardShipments = dashboard?.shipments || (supabase ? [] : shipments)
   const visible = dashboardShipments.filter((row) => `${row.id} ${row.recipient} ${row.destination} ${row.status}`.toLowerCase().includes(term.toLowerCase()))
   const statusCounts = dashboard?.statusCounts
@@ -170,7 +182,7 @@ export default function App() {
   const hasAlerts = displayCounts.exceptions > 0 || displayCounts.pending > 0
   return <div className="app-shell">
     <Sidebar active={active} onChange={(id) => { setActive(id); setSelected(null) }} compact={compact} setCompact={setCompact} profileName={profileName} profileRole={profileRole} initials={initials || 'MV'} onHelp={() => { setActive('ayuda'); setSelected(null) }} onProfile={() => { setShowProfile(true); setNotice(false) }} visibleModules={visibleModules} />
-    <main className="main"><header className="topbar"><div className="breadcrumb"><button className="mobile-menu" aria-label="Alternar menú" onClick={() => setCompact(!compact)}><Menu size={19} /></button><span>Mercurio</span><ChevronRight size={14} /><strong>{active === 'ayuda' ? 'Centro de ayuda · Manual' : current?.label}</strong></div><div className="top-actions"><span className={`connection ${isConnected ? 'connected' : ''}`}><i></i>{isConnected ? 'Conectado a Supabase' : 'Vista previa · sin conexión'}</span>{session && <button className="icon-button" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={handleSignOut}><LogOut size={17} /></button>}<button className="icon-button" aria-label="Buscar" title="Buscador global (Ctrl+K)" onClick={() => { setShowSearch(!showSearch); setNotice(false) }}><Search size={18} /></button><button className="icon-button notification-button" aria-label="Notificaciones" title="Alertas operativas" onClick={() => { setNotice(!notice); setShowSearch(false) }}><Bell size={18} />{hasAlerts && <i></i>}</button><button type="button" className="top-avatar" aria-label="Mi cuenta" title="Mi cuenta y contraseña" onClick={() => { setShowProfile(true); setNotice(false) }} style={{ border: 0, cursor: 'pointer' }}>{initials || 'MV'}</button></div></header>
+    <main className="main"><header className="topbar"><div className="breadcrumb"><button className="mobile-menu" aria-label="Alternar menú" onClick={() => setCompact(!compact)}><Menu size={19} /></button><span>Mercurio</span><ChevronRight size={14} /><strong>{active === 'ayuda' ? 'Centro de ayuda · Manual' : current?.label}</strong></div><div className="top-actions">{supabase && session && <OfflineAccess session={session} onOfflineUnlock={(offlineSession) => setSession(offlineSession)} onReconnect={reconnectOnline} onVaultAvailable={() => setHasOfflineVault(true)} />}{session && <button className="icon-button" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={handleSignOut}><LogOut size={17} /></button>}<button className="icon-button" aria-label="Buscar" title="Buscador global (Ctrl+K)" onClick={() => { setShowSearch(!showSearch); setNotice(false) }}><Search size={18} /></button><button className="icon-button notification-button" aria-label="Notificaciones" title="Alertas operativas" onClick={() => { setNotice(!notice); setShowSearch(false) }}><Bell size={18} />{hasAlerts && <i></i>}</button><button type="button" className="top-avatar" aria-label="Mi cuenta" title="Mi cuenta y contraseña" onClick={() => { setShowProfile(true); setNotice(false) }} style={{ border: 0, cursor: 'pointer' }}>{initials || 'MV'}</button></div></header>
       {showSearch && <div className="global-search" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Search size={17} />
