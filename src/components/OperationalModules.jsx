@@ -636,13 +636,20 @@ export function InvoiceDirectory() {
 
   async function printInvoice(row) {
     let lines = []
+    let company = {}
     if (supabase) {
-      const { data } = await supabase.schema('legacy').from('tbl_facturas_detalle').select('*').eq('factura', row.id).order('id')
-      lines = data || []
+      const [detRes, empRes] = await Promise.all([
+        supabase.schema('legacy').from('tbl_facturas_detalle').select('*').eq('factura', row.id).order('id'),
+        supabase.schema('legacy').from('tbl_datos_empresa').select('campo,valor'),
+      ])
+      lines = detRes.data || []
+      ;(empRes.data || []).forEach((item) => {
+        if (item.campo) company[String(item.campo).toLowerCase()] = item.valor
+      })
     } else {
       lines = readLocal('tbl_facturas_detalle').filter((item) => item.factura === row.id)
     }
-    printInvoiceDocument(row, lines)
+    printInvoiceDocument(row, lines, company)
   }
   const money = (value) => Number(value || 0).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
   return <div className="invoice-page">

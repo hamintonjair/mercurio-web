@@ -156,15 +156,36 @@ export function printCourierManifest({ documentNumber, courierName, rows }) {
   return openPrintWindow(`Planilla Cargue #${documentNumber}`, html)
 }
 
-export function printInvoiceDocument(invoice, lines = []) {
+function cleanCompanyField(...candidates) {
+  for (const raw of candidates) {
+    const val = String(raw ?? '').trim()
+    if (!val) continue
+    if (/^(0|n\/a|na|sin especificar|sin datos|sin direccion|-)$/i.test(val)) continue
+    return val
+  }
+  return ''
+}
+
+export function printInvoiceDocument(invoice, lines = [], company = {}) {
   const detailRows = lines.length ? lines : [{ descripcion: invoice.concepto || 'Servicios de mensajería', cantidad: 1, valor: invoice.subtotal, iva: invoice.iva, total: invoice.total }]
+  const companyName = cleanCompanyField(company.nombre)
+  const companyNit = cleanCompanyField(company.nit, invoice.nit_empresa)
+  const companyRegimen = cleanCompanyField(company.regimen, invoice.regimen_empresa)
+  const companyAddress = cleanCompanyField(company.direccion, invoice.direccion_empresa)
+  const companyCity = cleanCompanyField(company.ciudad, invoice.ciudad_empresa)
+  const companyPhone = cleanCompanyField(company.pbx, invoice.pbx_empresa)
+  const companyEmail = cleanCompanyField(company.correo)
+  const companyResolution = cleanCompanyField(company.resolucion, invoice.resolucion_empresa)
+  const nitLine = [companyNit ? `NIT: ${companyNit}` : '', companyRegimen].filter(Boolean).join(' · ')
+  const contactLine = [companyAddress, companyCity, companyPhone ? `Tel: ${companyPhone}` : '', companyEmail].filter(Boolean).join(' · ')
+
   const html = `<section class="sheet">
     <div class="head">
       <div>
-        <div class="brand">mercurio<span>.</span></div>
+        <div class="brand">${companyName ? `${esc(companyName)}<span>.</span>` : 'mercurio<span>.</span>'}</div>
         <div class="muted">Factura de Venta / Cuenta de Cobro</div>
-        ${invoice.nit_empresa ? `<p class="muted">NIT: ${esc(invoice.nit_empresa)} · ${esc(invoice.regimen_empresa || '')}</p>` : ''}
-        ${invoice.direccion_empresa ? `<p class="muted">${esc(invoice.direccion_empresa)} · ${esc(invoice.ciudad_empresa || '')} · ${esc(invoice.pbx_empresa || '')}</p>` : ''}
+        ${nitLine ? `<p class="muted" style="margin:6px 0 0">${esc(nitLine)}</p>` : ''}
+        ${contactLine ? `<p class="muted" style="margin:2px 0 0">${esc(contactLine)}</p>` : ''}
       </div>
       <div style="text-align:right">
         <div style="font-size:18px;font-weight:800">FACTURA #${esc(invoice.id)}</div>
@@ -193,9 +214,9 @@ export function printInvoiceDocument(invoice, lines = []) {
       </tbody>
     </table>
     ${invoice.valor_letra ? `<p style="margin-top:10px"><strong>Son:</strong> ${esc(invoice.valor_letra)}</p>` : ''}
-    ${invoice.resolucion_empresa ? `<p class="muted" style="margin-top:12px">${esc(invoice.resolucion_empresa)}</p>` : ''}
+    ${companyResolution ? `<p class="muted" style="margin-top:12px">${esc(companyResolution)}</p>` : ''}
     <div class="sign-grid">
-      <div class="sign-line">Elaboró: ${esc(invoice.usuario || 'Mercurio')}</div>
+      <div class="sign-line">Elaboró: ${esc(invoice.usuario || companyName || 'Mercurio')}</div>
       <div class="sign-line">Aceptada / Recibida · Firma y sello</div>
     </div>
   </section>`
