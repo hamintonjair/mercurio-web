@@ -56,18 +56,19 @@ Si vas a ejecutar los scripts a mano en **Supabase → SQL Editor**, corre los a
 24. `migrations/20261208121022_legacy_create_web_user_rpc.sql` — `mercurio_crear_usuario_web` (creación de usuarios web desde la app).
 25. `migrations/20261208164357_legacy_seed_choco_municipalities.sql` — 30 municipios oficiales del Chocó con códigos DANE (`27001`–`27810`).
 26. `migrations/20261208170200_legacy_seed_all_colombia_municipalities.sql` — Catálogo completo DIVIPOLA DANE de los 1.122 municipios de Colombia.
-27. `migrations/20261208174000_widen_zona_cargue_multi_zone.sql` — Amplía `legacy.principal.zona_cargue` a `varchar(120)` y actualiza `mercurio_cargar_guia` y `mercurio_distribucion_bloque` para admitir múltiples zonas por cargue.
-28. `migrations/20261208175500_relax_clientes_defaults.sql` — Convierte en opcionales con valores por defecto los 13 campos comerciales secundarios de `legacy.tbl_clientes`.
-29. `migrations/20261208193500_courier_web_role_and_portal.sql` — Rol `mensajero` vinculado por `cod_mensa`, RLS aislado en `legacy.principal`, RPCs `mercurio_mis_entregas` y `mercurio_mensajero_registrar_gestion`, y `mensajero` en `mercurio_dashboard_legado`.
-30. `migrations/20261208210200_lock_courier_after_return.sql` — Bloquea acciones del mensajero una vez registrada una `DEVOLUCION` hasta que oficina libere y reasigne la guía a `EN ZONA`.
-31. `migrations/20261208210500_enable_realtime_principal.sql` — Habilita Supabase Realtime sobre `legacy.principal` para actualizaciones instantáneas en el portal del mensajero.
-32. `migrations/20261208211000_retorno_fisicos_guia_text.sql` — Cambia `legacy.retorno_fisicos.guia` de `bigint` a `varchar(30)` para admitir guías alfanuméricas (ej. `MG12081196`).
-33. `migrations/20261208213500_close_return_and_dispatch_rpcs.sql` — RPCs `mercurio_cerrar_retorno_fisico` (`RETORNO FISICO`) y `mercurio_despachar_lote` (`DESPACHADO`) para sincronizar guías con `principal`, `gestion` y `acciones`.
-34. `migrations/20261209081500_facturar_orden_rpc.sql` — RPC `mercurio_facturar_orden` para generar la factura directa desde una remisión con sus productos y actualizar `tbl_ordenes.factura`.
-35. `migrations/20261209125200_payroll_count_retorno_fisico.sql` — Incluye el estado `RETORNO FISICO` en el contador de `devoluciones` de `mercurio_preliquidar_nomina`.
-36. `migrations/20261209133600_payroll_courier_base_price_fallback.sql` — Aplica la regla en cascada en nómina (`valor_mensa` > `mensajero.precio` > `0`).
-37. `migrations/20261209212500_telemercadeo_guia_text.sql` — Cambia `guia` a `varchar(30)` en `tbl_telemercadeo` y `tbl_telemercadeo_acciones` para admitir guías alfanuméricas.
-38. `migrations/20261210125000_edit_and_delete_web_users.sql` — Agrega `full_name` a `mercurio_listar_usuarios_web` y crea `mercurio_editar_usuario_web` y `mercurio_eliminar_usuario_web` (con protección sobre cuentas `admin`).
+27. `migrations/20261208173915_widen_zona_cargue_multi_zone.sql` — Amplía `legacy.principal.zona_cargue` a `varchar(120)` y actualiza `mercurio_cargar_guia` y `mercurio_distribucion_bloque` para admitir múltiples zonas por cargue.
+28. `migrations/20261208174926_relax_clientes_defaults.sql` — Convierte en opcionales con valores por defecto los 13 campos comerciales secundarios de `legacy.tbl_clientes`.
+29. `migrations/20261208193401_courier_web_role_and_portal.sql` — Rol `mensajero` vinculado por `cod_mensa`, RLS aislado en `legacy.principal`, RPCs `mercurio_mis_entregas` y `mercurio_mensajero_registrar_gestion`, y `mensajero` en `mercurio_dashboard_legado`.
+30. `migrations/20261208210119_lock_courier_after_return.sql` — Bloquea acciones del mensajero una vez registrada una `DEVOLUCION` hasta que oficina libere y reasigne la guía a `EN ZONA`.
+31. `migrations/20261208210517_enable_realtime_principal.sql` — Habilita Supabase Realtime sobre `legacy.principal` para actualizaciones instantáneas en el portal del mensajero.
+32. `migrations/20261208210935_retorno_fisicos_guia_text.sql` — Cambia `legacy.retorno_fisicos.guia` de `bigint` a `varchar(30)` para admitir guías alfanuméricas (ej. `MG12081196`).
+33. `migrations/20261208213211_close_return_and_dispatch_rpcs.sql` — RPCs `mercurio_cerrar_retorno_fisico` (`RETORNO FISICO`) y `mercurio_despachar_lote` (`DESPACHADO`) para sincronizar guías con `principal`, `gestion` y `acciones`.
+34. `migrations/20261209081436_facturar_orden_rpc.sql` — RPC `mercurio_facturar_orden` para generar la factura directa desde una remisión con sus productos y actualizar `tbl_ordenes.factura` (incluye corrección de columnas `valor`/`total` registrada en remoto como `20261209083955_fix_facturar_orden_columns`).
+35. `migrations/20261209125106_payroll_count_retorno_fisico.sql` — Incluye el estado `RETORNO FISICO` en el contador de `devoluciones` de `mercurio_preliquidar_nomina`.
+36. `migrations/20261209133554_payroll_courier_base_price_fallback.sql` — Aplica la regla en cascada en nómina (`valor_mensa` > `mensajero.precio` > `0`).
+37. `migrations/20261209212546_telemercadeo_guia_text.sql` — Cambia `guia` a `varchar(30)` en `tbl_telemercadeo` y `tbl_telemercadeo_acciones` para admitir guías alfanuméricas.
+38. `migrations/20261212185837_edit_and_delete_web_users.sql` — Agrega `full_name` a `mercurio_listar_usuarios_web` y crea `mercurio_editar_usuario_web` y `mercurio_eliminar_usuario_web` (con protección sobre cuentas `admin`).
+39. `migrations/20261212205945_harden_rpcs_rls_and_indexes.sql` — Endurece las 6 RPCs operativas de escritura con `has_mercurio_role`, optimiza la política RLS `Mercurio access principal` con `(select ...)` (InitPlan), añade PK natural a `tbl_usuarios_permisos` y `tmp_nomina`, y elimina el índice sin uso `productos_nombre_cliente_idx`.
 
 ---
 
