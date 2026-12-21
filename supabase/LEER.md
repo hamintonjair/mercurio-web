@@ -69,6 +69,7 @@ Si vas a ejecutar los scripts a mano en **Supabase → SQL Editor**, corre los a
 37. `migrations/20261209212546_telemercadeo_guia_text.sql` — Cambia `guia` a `varchar(30)` en `tbl_telemercadeo` y `tbl_telemercadeo_acciones` para admitir guías alfanuméricas.
 38. `migrations/20261212185837_edit_and_delete_web_users.sql` — Agrega `full_name` a `mercurio_listar_usuarios_web` y crea `mercurio_editar_usuario_web` y `mercurio_eliminar_usuario_web` (con protección sobre cuentas `admin`).
 39. `migrations/20261212205945_harden_rpcs_rls_and_indexes.sql` — Endurece las 6 RPCs operativas de escritura con `has_mercurio_role`, optimiza la política RLS `Mercurio access principal` con `(select ...)` (InitPlan), añade PK natural a `tbl_usuarios_permisos` y `tmp_nomina`, y elimina el índice sin uso `productos_nombre_cliente_idx`.
+40. `migrations/20261221151000_seed_default_admin.sql` — Crea automáticamente (de forma idempotente) el usuario administrador inicial `admin@jojama.com` (contraseña `12345678`) con permisos `mercurio_access: true` y `mercurio_role: "admin"` tanto en `auth.users` como en `public.profiles`.
 
 ---
 
@@ -76,9 +77,12 @@ Si vas a ejecutar los scripts a mano en **Supabase → SQL Editor**, corre los a
 
 1. **Exponer el esquema `legacy` en Data API:**
    - En Supabase: **Project Settings → API → Data API → Exposed schemas** → agrega `legacy` (junto a `public`).
-2. **Crear el primer usuario administrador:**
-   - En **Authentication → Users → Add user**, crea tu cuenta con **Auto Confirm User**.
-   - Luego ejecuta en **SQL Editor** (reemplazando el correo):
+2. **Usuario administrador inicial (automático):**
+   - La migración `40` y `schema.sql` crean automáticamente el administrador inicial:
+     - **Correo:** `admin@jojama.com`
+     - **Contraseña:** `12345678`
+     - **Rol:** `admin` (`mercurio_access: true`, `mercurio_role: "admin"`)
+   - Si deseas otorgar permisos de administrador a otro correo creado manualmente, ejecuta en **SQL Editor**:
      ```sql
      update auth.users
      set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
