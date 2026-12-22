@@ -17,6 +17,12 @@ import { supabase } from '../lib/supabase.js'
 import { AppFooter } from './AppFooter.jsx'
 import './auth.css'
 
+const DEMO_ACCOUNTS = [
+  { role: 'Administrador', email: 'admin@gmail.com', pass: '12345678', tag: 'Control total' },
+  { role: 'Operador', email: 'operador@gmail.com', pass: '12345678', tag: 'Guías y rutas' },
+  { role: 'Mensajero', email: 'mensajero@gmail.com', pass: '12345678', tag: 'Mis entregas' },
+]
+
 export default function AuthScreen({
   hasOfflineVault = false,
   onUnlockOffline,
@@ -484,6 +490,34 @@ export default function AuthScreen({
                   <ArrowRight size={17} />
                 </button>
               </form>
+
+              <div className="auth-demo-box" aria-label="Credenciales de demostración">
+                <div className="auth-demo-head">
+                  <span>Cuentas de demostración</span>
+                  <small>Clic para rellenar</small>
+                </div>
+                <div className="auth-demo-grid">
+                  {DEMO_ACCOUNTS.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      className="auth-demo-item"
+                      onClick={() => {
+                        setEmail(acc.email)
+                        setPassword(acc.pass)
+                        setError('')
+                        setSuccess('')
+                      }}
+                    >
+                      <div className="auth-demo-top">
+                        <strong>{acc.role}</strong>
+                        <span>{acc.tag}</span>
+                      </div>
+                      <code>{acc.email} · {acc.pass}</code>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </>
           )}
 

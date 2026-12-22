@@ -179,13 +179,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: clamp(28px, 5vw, 56px);
+  justify-content: space-between;
+  min-height: 100vh;
+  padding: clamp(28px, 4vw, 48px) clamp(24px, 5vw, 56px) 22px;
   background: #f8f9fc;
 }
 
 .auth-panel-inner {
   width: min(100%, 400px);
+  margin: auto 0;
   background: #ffffff;
   border: 1px solid #e8ecf3;
   border-radius: 16px;
@@ -413,12 +415,93 @@
 }
 
 .auth-footer {
-  margin-top: 26px;
-  padding-top: 20px;
+  margin-top: 22px;
+  padding-top: 18px;
   border-top: 1px solid #eef1f6;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.auth-demo-box {
+  margin-top: 18px;
+  padding: 13px;
+  border-radius: 11px;
+  background: #f6f7fc;
+  border: 1px solid #e4e8f4;
+}
+
+.auth-demo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.auth-demo-head span {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4f46e5;
+}
+
+.auth-demo-head small {
+  font-size: 11px;
+  color: #7c8599;
+}
+
+.auth-demo-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.auth-demo-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e6f2;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.auth-demo-item:hover {
+  border-color: #6c5ce7;
+  box-shadow: 0 4px 12px rgba(108, 92, 231, 0.12);
+}
+
+.auth-demo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-demo-top strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e2436;
+}
+
+.auth-demo-top span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6c5ce7;
+  background: rgba(108, 92, 231, 0.1);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.auth-demo-item code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: #5b667c;
 }
 
 .auth-footer-badge {
