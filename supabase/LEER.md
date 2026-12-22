@@ -70,6 +70,7 @@ Si vas a ejecutar los scripts a mano en **Supabase → SQL Editor**, corre los a
 38. `migrations/20261212185837_edit_and_delete_web_users.sql` — Agrega `full_name` a `mercurio_listar_usuarios_web` y crea `mercurio_editar_usuario_web` y `mercurio_eliminar_usuario_web` (con protección sobre cuentas `admin`).
 39. `migrations/20261212205945_harden_rpcs_rls_and_indexes.sql` — Endurece las 6 RPCs operativas de escritura con `has_mercurio_role`, optimiza la política RLS `Mercurio access principal` con `(select ...)` (InitPlan), añade PK natural a `tbl_usuarios_permisos` y `tmp_nomina`, y elimina el índice sin uso `productos_nombre_cliente_idx`.
 40. `migrations/20261221151000_seed_default_admin.sql` — Crea automáticamente (de forma idempotente) el usuario administrador inicial `admin@gmail.com` (contraseña `12345678`) con permisos `mercurio_access: true` y `mercurio_role: "admin"` tanto en `auth.users` como en `public.profiles`.
+41. `migrations/20261221204500_email_config_and_rpc.sql` — Crea la tabla protegida `public.mercurio_email_config` y las RPCs de administrador `mercurio_get_email_config` / `mercurio_save_email_config` para gestionar el servicio de correo (**Brevo / Resend**) junto con la Edge Function `supabase/functions/mercurio-email/index.ts`.
 
 ---
 

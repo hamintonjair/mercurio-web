@@ -74,20 +74,42 @@ export default function AuthScreen({
     setError('')
     setSuccess('')
     const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(targetEmail, {
-      redirectTo,
-    })
-    if (resetError) {
-      const msg = String(resetError.message || '').toLowerCase()
-      if (msg.includes('rate limit') || msg.includes('too many') || msg.includes('seconds')) {
-        setError('Has solicitado varios enlaces recientemente. Espera unos minutos e intenta de nuevo.')
-      } else {
-        setError('No fue posible enviar el correo de recuperación. Verifica tu conexión o contacta al administrador.')
+    let handledByCustomProvider = false
+
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke('mercurio-email', {
+        body: { action: 'password_recovery', email: targetEmail, redirectTo },
+      })
+      if (!fnErr && data?.ok) {
+        handledByCustomProvider = true
+        setSuccess(
+          `Si ${targetEmail} está registrado en Mercurio, recibirás un enlace para restablecer tu contraseña. Revisa también tu bandeja de spam.`
+        )
+      } else if (!fnErr && data && !data.fallback && data.error) {
+        setError(data.error)
+        setBusy(false)
+        return
       }
-    } else {
-      setSuccess(
-        `Si ${targetEmail} está registrado en Mercurio, recibirás un enlace para restablecer tu contraseña. Revisa también tu bandeja de spam.`
-      )
+    } catch {
+      // Si la Edge Function no está disponible, hace fallback a Supabase Auth
+    }
+
+    if (!handledByCustomProvider) {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+        redirectTo,
+      })
+      if (resetError) {
+        const msg = String(resetError.message || '').toLowerCase()
+        if (msg.includes('rate limit') || msg.includes('too many') || msg.includes('seconds')) {
+          setError('Has solicitado varios enlaces recientemente. Espera unos minutos e intenta de nuevo.')
+        } else {
+          setError('No fue posible enviar el correo de recuperación. Verifica tu conexión o contacta al administrador.')
+        }
+      } else {
+        setSuccess(
+          `Si ${targetEmail} está registrado en Mercurio, recibirás un enlace para restablecer tu contraseña. Revisa también tu bandeja de spam.`
+        )
+      }
     }
     setBusy(false)
   }
