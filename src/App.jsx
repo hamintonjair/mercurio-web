@@ -62,6 +62,9 @@ function ModulePage({ module }) {
 export default function App() {
   const [session, setSession] = useState(null)
   const [authReady, setAuthReady] = useState(!supabase)
+  const [recoveryMode, setRecoveryMode] = useState(
+    () => typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  )
   const [hasOfflineVault, setHasOfflineVault] = useState(false)
   const [active, setActive] = useState('inicio')
   const [term, setTerm] = useState('')
@@ -114,7 +117,11 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => setSession(null)).finally(() => setAuthReady(true))
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, currentSession) => {
       setSession(currentSession)
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true)
+      }
       if (event === 'SIGNED_OUT') {
+        setRecoveryMode(false)
         setShowProfile(false); setShowSearch(false); setNotice(false); setSelected(null); setDashboard(null); setActive('inicio')
       }
     })
@@ -164,8 +171,26 @@ export default function App() {
   usePrincipalRealtime(() => {
     loadDashboardData().catch(() => {})
   }, Boolean(supabase && session && !session.offline && rawRole !== 'mensajero' && active === 'inicio'))
+  async function handleRecoveryComplete(cancelled = false) {
+    if (typeof window !== 'undefined' && window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+    setRecoveryMode(false)
+    if (cancelled) {
+      await handleSignOut()
+    }
+  }
   if (!authReady) return <main className="auth-page"><div className="auth-loading">Cargando tu espacio…</div></main>
-  if (supabase && !session) return <AuthScreen hasOfflineVault={hasOfflineVault} onUnlockOffline={enterOffline} />
+  if (supabase && (!session || recoveryMode)) {
+    return (
+      <AuthScreen
+        hasOfflineVault={hasOfflineVault}
+        onUnlockOffline={enterOffline}
+        recoveryMode={recoveryMode}
+        onRecoveryComplete={handleRecoveryComplete}
+      />
+    )
+  }
   const dashboardShipments = dashboard?.shipments || (supabase ? [] : shipments)
   const visible = dashboardShipments.filter((row) => `${row.id} ${row.recipient} ${row.destination} ${row.status}`.toLowerCase().includes(term.toLowerCase()))
   const statusCounts = dashboard?.statusCounts

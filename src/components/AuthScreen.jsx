@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   LockKeyhole,
   Mail,
   MapPin,
@@ -15,15 +17,32 @@ import { supabase } from '../lib/supabase.js'
 import { AppFooter } from './AppFooter.jsx'
 import './auth.css'
 
-export default function AuthScreen({ hasOfflineVault = false, onUnlockOffline }) {
+export default function AuthScreen({
+  hasOfflineVault = false,
+  onUnlockOffline,
+  recoveryMode = false,
+  onRecoveryComplete,
+}) {
+  const [view, setView] = useState('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
   const [offlinePin, setOfflinePin] = useState('')
   const [showOffline, setShowOffline] = useState(false)
   const [legacyPinRequired, setLegacyPinRequired] = useState(false)
+
+  useEffect(() => {
+    if (recoveryMode) {
+      setError('')
+      setSuccess('')
+    }
+  }, [recoveryMode])
 
   async function signIn(event) {
     event.preventDefault()
@@ -33,6 +52,7 @@ export default function AuthScreen({ hasOfflineVault = false, onUnlockOffline })
     }
     setBusy(true)
     setError('')
+    setSuccess('')
     const { error: authError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -41,6 +61,77 @@ export default function AuthScreen({ hasOfflineVault = false, onUnlockOffline })
       setError('Credenciales incorrectas. Verifica tu correo y contraseña o consulta con tu administrador.')
     }
     setBusy(false)
+  }
+
+  async function requestPasswordReset(event) {
+    event.preventDefault()
+    const targetEmail = email.trim().toLowerCase()
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setError('Ingresa un correo electrónico válido.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setSuccess('')
+    const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+      redirectTo,
+    })
+    if (resetError) {
+      const msg = String(resetError.message || '').toLowerCase()
+      if (msg.includes('rate limit') || msg.includes('too many') || msg.includes('seconds')) {
+        setError('Has solicitado varios enlaces recientemente. Espera unos minutos e intenta de nuevo.')
+      } else {
+        setError('No fue posible enviar el correo de recuperación. Verifica tu conexión o contacta al administrador.')
+      }
+    } else {
+      setSuccess(
+        `Si ${targetEmail} está registrado en Mercurio, recibirás un enlace para restablecer tu contraseña. Revisa también tu bandeja de spam.`
+      )
+    }
+    setBusy(false)
+  }
+
+  async function updateRecoveredPassword(event) {
+    event.preventDefault()
+    if (!newPassword || newPassword.length < 8) {
+      setError('La nueva contraseña debe tener al menos 8 caracteres.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Las contraseñas no coinciden.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setSuccess('')
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+    if (updateError) {
+      const msg = String(updateError.message || '').toLowerCase()
+      if (msg.includes('same password') || msg.includes('different from the old')) {
+        setError('La nueva contraseña debe ser diferente a la anterior.')
+      } else {
+        setError('No fue posible actualizar la contraseña. Es posible que el enlace haya expirado; solicita uno nuevo.')
+      }
+      setBusy(false)
+      return
+    }
+    setBusy(false)
+    setNewPassword('')
+    setConfirmPassword('')
+    if (onRecoveryComplete) onRecoveryComplete(false)
+  }
+
+  function openForgotView() {
+    setError('')
+    setSuccess('')
+    setView('forgot')
+  }
+
+  function backToLogin() {
+    setError('')
+    setSuccess('')
+    setView('login')
   }
 
   async function unlockOffline(event) {
@@ -186,64 +277,193 @@ export default function AuthScreen({ hasOfflineVault = false, onUnlockOffline })
             </span>
           </div>
 
-          <header className="auth-header">
-            <h2>Iniciar sesión</h2>
-            <p>Ingresa con tu cuenta de administrador, operador o mensajero.</p>
-          </header>
+          {recoveryMode ? (
+            <>
+              <header className="auth-header">
+                <h2>Restablecer contraseña</h2>
+                <p>Define una nueva contraseña segura (mínimo 8 caracteres) para tu cuenta.</p>
+              </header>
 
-          <form className="auth-form" onSubmit={signIn} noValidate>
-            <div className="auth-field">
-              <label htmlFor="email">Correo electrónico</label>
-              <div className="auth-input-wrap">
-                <Mail size={16} className="auth-input-icon" aria-hidden="true" />
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="username"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="nombre@empresa.com"
-                />
-              </div>
-            </div>
+              <form className="auth-form" onSubmit={updateRecoveredPassword} noValidate>
+                <div className="auth-field">
+                  <label htmlFor="new-password">Nueva contraseña</label>
+                  <div className="auth-input-wrap">
+                    <KeyRound size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="new-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      placeholder="Mínimo 8 caracteres"
+                    />
+                    <button
+                      type="button"
+                      className="auth-toggle-pwd"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      title={showNewPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
 
-            <div className="auth-field">
-              <label htmlFor="password">Contraseña</label>
-              <div className="auth-input-wrap">
-                <LockKeyhole size={16} className="auth-input-icon" aria-hidden="true" />
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Ingresa tu contraseña"
-                />
+                <div className="auth-field">
+                  <label htmlFor="confirm-password">Confirmar nueva contraseña</label>
+                  <div className="auth-input-wrap">
+                    <LockKeyhole size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="confirm-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      placeholder="Repite tu nueva contraseña"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="auth-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                <button type="submit" className="auth-submit-btn" disabled={busy}>
+                  <span>{busy ? 'Guardando contraseña…' : 'Guardar y entrar a Mercurio'}</span>
+                  <ArrowRight size={17} />
+                </button>
+
                 <button
                   type="button"
-                  className="auth-toggle-pwd"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  className="auth-back-btn"
+                  disabled={busy}
+                  onClick={() => onRecoveryComplete && onRecoveryComplete(true)}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  <ArrowLeft size={15} />
+                  <span>Cancelar y volver al inicio de sesión</span>
                 </button>
-              </div>
-            </div>
+              </form>
+            </>
+          ) : view === 'forgot' ? (
+            <>
+              <header className="auth-header">
+                <h2>Recuperar contraseña</h2>
+                <p>Ingresa el correo de tu cuenta y te enviaremos un enlace para restablecer tu acceso.</p>
+              </header>
 
-            {error && (
-              <div className="auth-error" role="alert">
-                {error}
-              </div>
-            )}
+              <form className="auth-form" onSubmit={requestPasswordReset} noValidate>
+                <div className="auth-field">
+                  <label htmlFor="reset-email">Correo electrónico</label>
+                  <div className="auth-input-wrap">
+                    <Mail size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="reset-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="nombre@empresa.com"
+                    />
+                  </div>
+                </div>
 
-            <button type="submit" className="auth-submit-btn" disabled={busy}>
-              <span>{busy ? 'Verificando acceso…' : 'Entrar a Mercurio'}</span>
-              <ArrowRight size={17} />
-            </button>
-          </form>
+                {error && (
+                  <div className="auth-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                {success && (
+                  <div className="auth-success" role="status">
+                    {success}
+                  </div>
+                )}
+
+                <button type="submit" className="auth-submit-btn" disabled={busy}>
+                  <span>{busy ? 'Enviando enlace…' : 'Enviar enlace de recuperación'}</span>
+                  <ArrowRight size={17} />
+                </button>
+
+                <button type="button" className="auth-back-btn" disabled={busy} onClick={backToLogin}>
+                  <ArrowLeft size={15} />
+                  <span>Volver a iniciar sesión</span>
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <header className="auth-header">
+                <h2>Iniciar sesión</h2>
+                <p>Ingresa con tu cuenta de administrador, operador o mensajero.</p>
+              </header>
+
+              <form className="auth-form" onSubmit={signIn} noValidate>
+                <div className="auth-field">
+                  <label htmlFor="email">Correo electrónico</label>
+                  <div className="auth-input-wrap">
+                    <Mail size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="email"
+                      type="email"
+                      autoComplete="username"
+                      required
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="nombre@empresa.com"
+                    />
+                  </div>
+                </div>
+
+                <div className="auth-field">
+                  <div className="auth-field-row">
+                    <label htmlFor="password">Contraseña</label>
+                    <button type="button" className="auth-link-btn" onClick={openForgotView}>
+                      ¿Olvidaste tu contraseña?
+                    </button>
+                  </div>
+                  <div className="auth-input-wrap">
+                    <LockKeyhole size={16} className="auth-input-icon" aria-hidden="true" />
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Ingresa tu contraseña"
+                    />
+                    <button
+                      type="button"
+                      className="auth-toggle-pwd"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="auth-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                <button type="submit" className="auth-submit-btn" disabled={busy}>
+                  <span>{busy ? 'Verificando acceso…' : 'Entrar a Mercurio'}</span>
+                  <ArrowRight size={17} />
+                </button>
+              </form>
+            </>
+          )}
 
           <footer className="auth-footer">
             <div className="auth-footer-badge">
@@ -251,7 +471,7 @@ export default function AuthScreen({ hasOfflineVault = false, onUnlockOffline })
               <span>Conexión cifrada con tu base operativa</span>
             </div>
             <p>
-              El acceso a Mercurio es administrado por tu organización. Si olvidaste tu contraseña o necesitas un usuario nuevo, solicítalo al administrador.
+              El acceso a Mercurio es administrado por tu organización. Si necesitas un usuario nuevo o permisos adicionales, solicítalo al administrador.
             </p>
           </footer>
           {hasOfflineVault && onUnlockOffline && <div className="auth-offline-entry">
