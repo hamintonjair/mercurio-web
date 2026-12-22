@@ -197,14 +197,14 @@ grant execute on function public.log_guide_status_change() to authenticated;
 grant execute on function public.touch_updated_at() to authenticated;
 
 -- Usuario administrador por defecto para Mercurio Web (idempotente)
--- Correo: admin@jojama.com | Contraseña inicial: 12345678
+-- Correo: admin@gmail.com | Contraseña inicial: 12345678
 do $$
 declare
   v_admin_id uuid;
 begin
   select id into v_admin_id
   from auth.users
-  where lower(email) = 'admin@jojama.com'
+  where lower(email) = 'admin@gmail.com'
   limit 1;
 
   if v_admin_id is null then
@@ -219,7 +219,7 @@ begin
       v_admin_id,
       'authenticated',
       'authenticated',
-      'admin@jojama.com',
+      'admin@gmail.com',
       extensions.crypt('12345678', extensions.gen_salt('bf')),
       now(),
       '{"provider":"email","providers":["email"],"mercurio_access":true,"mercurio_role":"admin"}'::jsonb,
@@ -234,7 +234,7 @@ begin
     ) values (
       v_admin_id::text,
       v_admin_id,
-      jsonb_build_object('sub', v_admin_id::text, 'email', 'admin@jojama.com', 'email_verified', true),
+      jsonb_build_object('sub', v_admin_id::text, 'email', 'admin@gmail.com', 'email_verified', true),
       'email',
       now(),
       now(),
@@ -252,7 +252,7 @@ begin
   end if;
 
   insert into public.profiles (id, full_name, email, role, active)
-  values (v_admin_id, 'Administrador', 'admin@jojama.com', 'admin', true)
+  values (v_admin_id, 'Administrador', 'admin@gmail.com', 'admin', true)
   on conflict (id) do update
   set full_name = excluded.full_name,
       email = excluded.email,
