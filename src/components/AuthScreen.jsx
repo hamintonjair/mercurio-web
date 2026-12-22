@@ -17,6 +17,8 @@ import { supabase } from '../lib/supabase.js'
 import { AppFooter } from './AppFooter.jsx'
 import './auth.css'
 
+const SHOW_DEMO_CREDENTIALS = import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === 'true'
+
 const DEMO_ACCOUNTS = [
   { role: 'Administrador', email: 'admin@gmail.com', pass: '12345678', tag: 'Control total' },
   { role: 'Operador', email: 'operador@gmail.com', pass: '12345678', tag: 'Guías y rutas' },
@@ -491,33 +493,35 @@ export default function AuthScreen({
                 </button>
               </form>
 
-              <div className="auth-demo-box" aria-label="Credenciales de demostración">
-                <div className="auth-demo-head">
-                  <span>Cuentas de demostración</span>
-                  <small>Clic para rellenar</small>
+              {SHOW_DEMO_CREDENTIALS && (
+                <div className="auth-demo-box" aria-label="Credenciales de demostración">
+                  <div className="auth-demo-head">
+                    <span>Cuentas de demostración</span>
+                    <small>Clic para rellenar</small>
+                  </div>
+                  <div className="auth-demo-grid">
+                    {DEMO_ACCOUNTS.map((acc) => (
+                      <button
+                        key={acc.email}
+                        type="button"
+                        className="auth-demo-item"
+                        onClick={() => {
+                          setEmail(acc.email)
+                          setPassword(acc.pass)
+                          setError('')
+                          setSuccess('')
+                        }}
+                      >
+                        <div className="auth-demo-top">
+                          <strong>{acc.role}</strong>
+                          <span>{acc.tag}</span>
+                        </div>
+                        <code>{acc.email} · {acc.pass}</code>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="auth-demo-grid">
-                  {DEMO_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      className="auth-demo-item"
-                      onClick={() => {
-                        setEmail(acc.email)
-                        setPassword(acc.pass)
-                        setError('')
-                        setSuccess('')
-                      }}
-                    >
-                      <div className="auth-demo-top">
-                        <strong>{acc.role}</strong>
-                        <span>{acc.tag}</span>
-                      </div>
-                      <code>{acc.email} · {acc.pass}</code>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
             </>
           )}
 
